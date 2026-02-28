@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="vi" data-bs-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Amazon AI Dashboard</title>
+    <!-- Bootstrap 5 Dark Mode -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <!-- Font Awesome Icons -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+      :root {
+        --bg-dark: #121212;
+        --bg-card: #1e1e1e;
+        --accent-color: #0d6efd;
+        --text-muted: #b0b3b8;
+      }
+      body {
+        background-color: var(--bg-dark);
+        color: #e0e0e0;
+        font-family: "Segoe UI", sans-serif;
+      }
+
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--bg-dark);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #444;
+        border-radius: 4px;
+      }
+
+      /* Card Styling */
+      .dashboard-card {
+        background-color: var(--bg-card);
+        border: 1px solid #333;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        margin-bottom: 20px;
+      }
+      .card-header {
+        border-bottom: 1px solid #333;
+        background: transparent;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+
+      /* Product Card (Recommendation) */
+      .product-card {
+        background-color: #252525;
+        border: none;
+        transition: transform 0.2s, box-shadow 0.2s;
+        height: 100%;
+      }
+      .product-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5);
+        border: 1px solid var(--accent-color);
+      }
+      .product-img-wrapper {
+        height: 180px;
+        padding: 15px;
+        background: #fff;
+        border-radius: 5px 5px 0 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+      }
+      .product-img {
+        max-height: 100%;
+        max-width: 100%;
+        object-fit: contain;
+      }
+      .score-badge {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: rgba(220, 53, 69, 0.9);
+        color: white;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: bold;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      }
+
+      /* Navbar */
+      .navbar {
+        background-color: #1a1a1a !important;
+        border-bottom: 1px solid #333;
+      }
+
+      /* Avatar */
+      .user-avatar {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: 2px solid var(--accent-color);
+        padding: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- NAVBAR -->
+    <nav
+      class="navbar navbar-expand-lg navbar-dark sticky-top px-4 py-3 shadow-sm"
+    >
+      <div class="container-fluid">
+        <a class="navbar-brand fw-bold text-uppercase" href="/"
+          ><i class="fas fa-brain me-2 text-primary"></i> Amazon AI Core</a
+        >
+
+        <!-- Search Bar -->
+        <form class="d-flex w-50 mx-auto" action="/search" method="get">
+          <div class="input-group">
+            <span class="input-group-text bg-dark border-secondary text-light"
+              ><i class="fas fa-search"></i
+            ></span>
+            <input
+              class="form-control bg-dark border-secondary text-light"
+              type="search"
+              name="q"
+              placeholder="Tìm sản phẩm (VD: Helmet, Bike...)"
+              value="{{ search_query }}"
+            />
+            <button class="btn btn-primary" type="submit">Tìm</button>
+          </div>
+        </form>
+
+        <div class="text-end text-muted small d-none d-md-block">
+          <div class="fw-bold text-light">SV: Nguyễn Lâm Trình</div>
+          <div>Big Data Project</div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container-fluid px-4 py-4">
+      <div class="row">
+        <!-- CỘT 1: CONTROL PANEL & THỐNG KÊ (25%) -->
+        <div class="col-lg-3">
+            
+            <!-- User Selection Card -->
+            <div class="dashboard-card p-3">
+                <div class="card-header mb-3">
+                    <i class="fas fa-sliders-h me-2"></i> Control Panel
+                </div>
+                
+                <!-- Form bắt đầu -->
+                <form action="/" method="get" id="controlForm">
+                    
+                    <!-- 1. DROPDOWN (Chọn User có sẵn) -->
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold">Cách 1: Chọn User mẫu</label>
+                        <select id="userSelect" name="user_id" class="form-select form-select-sm bg-dark text-light border-secondary" 
+                                onchange="onSelectChange()">
+                            <option value="" {% if not user.id or user.id == 'Guest' %}selected{% endif %}>-- Chọn User --</option>
+                            {% for u in users_list %}
+                            <!-- Logic: Nếu ID trùng và ô Input trống thì mới active dropdown này -->
+                            <option value="{{ u.reviewerID }}" {% if u.reviewerID == user.id and not request.args.get('user_input') %}selected{% endif %}>
+                                {{ u.reviewerID }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="text-center text-muted mb-3" style="font-size: 0.8rem;">--- HOẶC ---</div>
+                    
+                    <!-- 2. INPUT TEXT (Nhập ID thủ công) -->
+                    <div class="mb-4">
+                        <label class="form-label text-muted small fw-bold">Cách 2: Nhập mã ID</label>
+                        <input type="text" id="userInput" class="form-control form-control-sm bg-dark text-light border-secondary" 
+                               name="user_input" placeholder="Nhập ID (VD: A3OX...)" 
+                               value="{{ request.args.get('user_input', '') }}"
+                               oninput="onInputChange()">
+                    </div>
+
+                    <hr class="border-secondary">
+
+                    <!-- 3. SLIDER (Số lượng gợi ý) -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label text-muted small m-0">Số lượng gợi ý:</label>
+                            <span class="badge bg-primary rounded-pill" id="limitValue">{{ limit }}</span>
+                        </div>
+                        
+                        <!-- Lưu ý: Đã bỏ onchange="submit", chỉ giữ oninput để cập nhật số -->
+                        <input type="range" class="form-range" name="limit" 
+                               min="4" max="50" step="1" value="{{ limit }}" 
+                               id="limitRange"
+                               oninput="document.getElementById('limitValue').innerText = this.value">
+                        
+                        <div class="d-flex justify-content-between text-muted" style="font-size: 0.65rem;">
+                            <span>Min: 4</span>
+                            <span>Max: 50</span>
+                        </div>
+                    </div>
+
+                    <!-- 4. NÚT SUBMIT (Nút kích hoạt duy nhất) -->
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary fw-bold">
+                            <i class="fas fa-magic me-2"></i>Phân tích & Gợi ý
+                        </button>
+                    </div>
+
+                </form>
+            </div>
+
+            <!-- System Stats (Giữ nguyên) -->
+            <div class="dashboard-card p-3">
+                <div class="card-header mb-3"><i class="fas fa-chart-bar me-2"></i> Top Thương Hiệu</div>
+                <div style="position: relative; height: 250px; width: 100%;">
+                    <canvas id="brandChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- CỘT 2: DASHBOARD CHÍNH (75%) -->
+        <div class="col-lg-9">
+          {% if page_type == 'home' %}
+          <!-- USER PROFILE & HISTORY -->
+          <div class="dashboard-card p-4">
+            <div class="row">
+              <!-- Thông tin cá nhân -->
+              <div class="col-md-7 border-end border-secondary">
+                <div class="d-flex align-items-center mb-4">
+                  <img
+                    src="https://ui-avatars.com/api/?name={{ user.name }}&background=0d6efd&color=fff"
+                    class="user-avatar me-3"
+                  />
+                  <div>
+                    <h3 class="mb-0 fw-bold text-light">{{ user.name }}</h3>
+                    <div class="text-muted small">ID: {{ user.id }}</div>
+                    <div class="text-info small mt-1">
+                      <i class="fas fa-edit me-1"></i> {{ user.review_count }}
+                      đánh giá đã thực hiện
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Lịch sử thật -->
+                <h6 class="text-muted text-uppercase small fw-bold mb-3">
+                  <i class="fas fa-history me-2"></i>Lịch sử mua hàng (Dữ liệu
+                  thật từ Data Lake)
+                </h6>
+                {% if user.history %}
+                <div class="d-flex overflow-auto pb-2">
+                  {% for item in user.history %}
+                  <div
+                    class="me-3 text-center"
+                    style="min-width: 100px; max-width: 100px"
+                  >
+                    <div
+                      class="bg-white p-1 rounded mb-1 border border-secondary"
+                      style="
+                        height: 60px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                      "
+                    >
+                      <img
+                        src="{{ item.image }}"
+                        style="max-height: 50px; max-width: 100%"
+                      />
+                    </div>
+                    <div
+                      class="text-truncate small text-light"
+                      style="font-size: 0.7rem"
+                      title="{{ item.title }}"
+                    >
+                      {{ item.title }}
+                    </div>
+                    <div class="text-warning small" style="font-size: 0.65rem">
+                      {% for i in range(item.rating|int) %}★{% endfor %}
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+                {% else %}
+                <div class="alert alert-dark border-secondary text-muted small">
+                  <i class="fas fa-info-circle me-2"></i>User này chưa có lịch
+                  sử review trong dataset (Hoặc dữ liệu chưa được nạp).
+                </div>
+                {% endif %}
+              </div>
+
+              <!-- Trạng thái AI -->
+              <div
+                class="col-md-5 ps-4 d-flex flex-column justify-content-center"
+              >
+                <h6 class="text-muted text-uppercase small fw-bold mb-3">
+                  Trạng thái Mô hình
+                </h6>
+                {% if rec_status == 'AI_MATCH' %}
+                <div class="card bg-success bg-opacity-10 border-success mb-3">
+                  <div class="card-body">
+                    <h5 class="card-title text-success">
+                      <i class="fas fa-check-circle me-2"></i>Personalized Match
+                    </h5>
+                    <p class="card-text small text-light">
+                      Hệ thống đã nhận diện được User và sử dụng thuật toán ALS
+                      để gợi ý dựa trên hành vi quá khứ.
+                    </p>
+                  </div>
+                </div>
+                <div class="text-end text-muted small">
+                  Độ chính xác (RMSE):
+                  <span class="text-light fw-bold">0.67</span>
+                </div>
+                {% else %}
+                <div class="card bg-warning bg-opacity-10 border-warning mb-3">
+                  <div class="card-body">
+                    <h5 class="card-title text-warning">
+                      <i class="fas fa-bolt me-2"></i>Cold Start / Trending
+                    </h5>
+                    <p class="card-text small text-light">
+                      User mới hoặc chưa có dữ liệu. Hệ thống chuyển sang gợi ý
+                      sản phẩm phổ biến nhất.
+                    </p>
+                  </div>
+                </div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <!-- Search Header -->
+          <div class="mb-4">
+            <h3 class="text-light">
+              <i class="fas fa-search me-2 text-primary"></i>Kết quả tìm kiếm:
+              "{{ search_query }}"
+            </h3>
+            <a href="/" class="btn btn-outline-secondary btn-sm mt-2"
+              ><i class="fas fa-arrow-left me-1"></i> Quay lại Dashboard</a
+            >
+          </div>
+          {% endif %}
+
+          <!-- RECOMMENDATIONS GRID -->
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="text-light fw-bold m-0">
+              <i class="fas fa-magic me-2 text-info"></i>Danh sách Gợi ý cho bạn
+            </h5>
+            <span class="badge bg-dark border border-secondary"
+              >{{ recommendations|length }} sản phẩm</span
+            >
+          </div>
+
+          {% if recommendations %}
+          <div class="row row-cols-1 row-cols-md-3 row-cols-xl-4 g-4">
+            {% for p in recommendations %}
+            <div class="col">
+              <div class="card product-card h-100">
+                <div class="product-img-wrapper">
+                  <span class="score-badge">{{ p.score }}</span>
+                  <img
+                    src="{{ p.image }}"
+                    class="product-img"
+                    alt="{{ p.title }}"
+                  />
+                </div>
+                <div
+                  class="card-body d-flex flex-column bg-dark text-light border-top border-secondary"
+                >
+                  <h6
+                    class="card-title text-truncate mb-1"
+                    title="{{ p.title }}"
+                  >
+                    {{ p.title }}
+                  </h6>
+                  <p class="text-muted small mb-2 text-truncate">
+                    {{ p.brand }}
+                  </p>
+                  <div
+                    class="mt-auto d-flex justify-content-between align-items-center"
+                  >
+                    <span class="text-danger fw-bold">${{ p.price }}</span>
+                    <a
+                      href="/product/{{ p.asin }}"
+                      class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                      >Chi tiết</a
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div
+            class="text-center py-5 text-muted bg-card rounded border border-secondary"
+          >
+            <i class="fas fa-box-open fa-3x mb-3"></i>
+            <p>Không tìm thấy dữ liệu phù hợp.</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Config Chart màu tối
+      Chart.defaults.color = '#b0b3b8';
+      Chart.defaults.borderColor = '#333';
+
+      new Chart(document.getElementById('brandChart'), {
+          type: 'bar',
+          data: {
+              labels: {{ brand_labels | safe }},
+              datasets: [{
+                  label: 'Số lượng Review',
+                  data: {{ brand_data | safe }},
+                  backgroundColor: 'rgba(13, 110, 253, 0.7)',
+                  borderColor: 'rgba(13, 110, 253, 1)',
+                  borderWidth: 1,
+                  borderRadius: 4
+              }]
+          },
+          options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                  x: { grid: { color: '#333' } },
+                  y: { grid: { display: false } }
+              }
+          }
+      });
+    </script>
+
+    <script>
+        // --- LOGIC ĐỘC QUYỀN (MUTUALLY EXCLUSIVE) ---
+        
+        // Khi chọn Dropdown -> Xóa ô Input
+        function onSelectChange() {
+            const dropdown = document.getElementById('userSelect');
+            const input = document.getElementById('userInput');
+            
+            if (dropdown.value !== "") {
+                input.value = ""; // Xóa input
+                input.classList.add('text-muted'); // Làm mờ input (optional)
+            }
+        }
+
+        // Khi gõ Input -> Reset Dropdown về mặc định
+        function onInputChange() {
+            const dropdown = document.getElementById('userSelect');
+            const input = document.getElementById('userInput');
+            
+            if (input.value.trim() !== "") {
+                dropdown.value = ""; // Reset dropdown về "Chọn User"
+            }
+        }
+
+        // --- CHART CONFIG (Giữ nguyên code cũ của bạn ở dưới đây) ---
+        Chart.defaults.color = '#b0b3b8';
+        // ... (code chart cũ) ...
+    </script>
+  </body>
+</html>

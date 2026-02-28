@@ -1,0 +1,18 @@
+# Bỏ qua dữ liệu nặng (Data Lake, Warehouse, Checkpoints)
+data/
+spark_temp/
+
+# Bỏ qua file tạm của Python
+__pycache__/
+*.pyc
+
+# Bỏ qua file cấu hình IDE (VS Code)
+.vscode/
+.idea/
+
+# Bỏ qua file nhật ký
+logs/
+
+# Bỏ qua môi trường ảo (nếu có)
+venv/
+env/

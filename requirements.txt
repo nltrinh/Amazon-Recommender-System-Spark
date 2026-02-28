@@ -1,0 +1,8 @@
+pyspark==3.4.1
+pymongo
+flask
+faker
+pandas
+matplotlib
+seaborn
+jupyter
